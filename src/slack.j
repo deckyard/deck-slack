@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * Post messages to a Slack channel through an Incoming Webhook, on top of the
@@ -12,9 +12,6 @@
  * config file. A URL other than `https://` (or `http://` to a loopback host)
  * throws `Error{kind: "slack"}` before anything is sent.
  *
- * Replaces the `slack` module of the Jennifer standard library (since 0.18.0,
- * deprecated from 0.26.0, removed in 0.28.0) with the same surface.
- *
  * @module slack
  * @example
  *   slack.send("https://hooks.slack.com/services/T/B/xxx", "deploy finished");
@@ -22,6 +19,7 @@
  *       slack.header(slack.message(), "Deploy"), "*build 1234* is live");
  *   slack.sendMessage("https://hooks.slack.com/services/T/B/xxx", $m);
  */
+use encoding;
 use json;
 use strings;
 import "http.j" as http;
@@ -68,9 +66,8 @@ func isLoopback(rest as string) {
 }
 
 # checkWebhook throws unless the URL is https://, or http:// to a loopback host.
-# `http` sends a plain http:// URL to any host in the clear (before Jennifer
-# 0.26.0, a missing or mistyped scheme too), and the URL is the secret. The
-# message leaves the URL out.
+# `http` sends a plain http:// URL to any host in the clear, and the URL is
+# the secret. The message leaves the URL out.
 func checkWebhook(webhookUrl as string) {
     def lower as string init strings.lower($webhookUrl);
     if (strings.startsWith($lower, "https://")) {
@@ -82,11 +79,30 @@ func checkWebhook(webhookUrl as string) {
     throw Error{kind: "slack", message: "slack: the webhook URL must start with https://"};
 }
 
+# textResponse is a byte response with its body as text; a body that is not
+# UTF-8 (a proxy's error page) reads as "", so its status still counts.
+func textResponse(r as http.BytesResponse) {
+    def body as string init "";
+    try {
+        $body = encoding.decode("utf-8", $r.body);
+    } catch (e) {
+        $body = "";
+    }
+    return http.Response{
+        status: $r.status,
+        statusText: $r.statusText,
+        headers: $r.headers,
+        body: $body
+    };
+}
+
 # post sends a JSON payload to a Slack webhook URL.
 func post(webhookUrl as string, payload as string) {
     checkWebhook($webhookUrl);
-    def headers as map of string to string init {};
-    return http.post($webhookUrl, "application/json", $payload, $headers);
+    def headers as map of string to string init {"Content-Type": "application/json"};
+    def o as http.Options;
+    def body as bytes init encoding.encode("utf-8", $payload);
+    return textResponse(http.sendBytes("POST", $webhookUrl, $headers, $body, $o));
 }
 
 /**
@@ -95,7 +111,7 @@ func post(webhookUrl as string, payload as string) {
  * @param text {string} the message text (Slack mrkdwn)
  * @return {http.Response} Slack answers 200 with body "ok" on success
  */
-export func send(webhookUrl as string, text as string) {
+export func send(webhookUrl as string, text as string) as http.Response {
     def payload as map of string to string init {"text": $text};
     return post($webhookUrl, json.encode($payload));
 }
@@ -107,7 +123,7 @@ export func send(webhookUrl as string, text as string) {
  * @param text {string} the untrusted text
  * @return {string} the text with `&amp;`, `&lt;` and `&gt;` in place
  */
-export func escape(text as string) {
+export func escape(text as string) as string {
     def out as string init strings.replace($text, "&", "&amp;");
     $out = strings.replace($out, "<", "&lt;");
     return strings.replace($out, ">", "&gt;");
@@ -119,7 +135,7 @@ export func escape(text as string) {
  * Start an empty rich message (no fallback text, no blocks).
  * @return {Message} a fresh message
  */
-export func message() {
+export func message() as Message {
     def blocks as list of string init [];
     return Message{text: "", blocks: $blocks};
 }
@@ -131,7 +147,7 @@ export func message() {
  * @param text {string} the fallback text
  * @return {Message} a message with the fallback text set
  */
-export func text(m as Message, text as string) {
+export func text(m as Message, text as string) as Message {
     def out as Message init $m;
     $out.text = $text;
     return $out;
@@ -143,7 +159,7 @@ export func text(m as Message, text as string) {
  * @param markdown {string} the section body (mrkdwn)
  * @return {Message} a message with the section appended
  */
-export func section(m as Message, markdown as string) {
+export func section(m as Message, markdown as string) as Message {
     def out as Message init $m;
     def block as string init '{"type":"section","text":{"type":"mrkdwn","text":' +
         json.encode($markdown) + '}}';
@@ -157,7 +173,7 @@ export func section(m as Message, markdown as string) {
  * @param heading {string} the header text (plain text)
  * @return {Message} a message with the header appended
  */
-export func header(m as Message, heading as string) {
+export func header(m as Message, heading as string) as Message {
     def out as Message init $m;
     def block as string init '{"type":"header","text":{"type":"plain_text","text":' +
         json.encode($heading) + '}}';
@@ -172,7 +188,7 @@ export func header(m as Message, heading as string) {
  * @param text {string} the context text (mrkdwn)
  * @return {Message} a message with the context block appended
  */
-export func contextBlock(m as Message, text as string) {
+export func contextBlock(m as Message, text as string) as Message {
     def out as Message init $m;
     def block as string init '{"type":"context","elements":[{"type":"mrkdwn","text":' +
         json.encode($text) + '}]}';
@@ -188,7 +204,7 @@ export func contextBlock(m as Message, text as string) {
  * @param fields {list of string} the field texts (mrkdwn), in order
  * @return {Message} a message with the fields section appended
  */
-export func fieldsSection(m as Message, fields as list of string) {
+export func fieldsSection(m as Message, fields as list of string) as Message {
     def out as Message init $m;
     def parts as list of string init [];
     for (def f in $fields) {
@@ -206,7 +222,7 @@ export func fieldsSection(m as Message, fields as list of string) {
  * @param url {string} the URL the button opens
  * @return {string} the button JSON fragment
  */
-export func button(text as string, url as string) {
+export func button(text as string, url as string) as string {
     return '{"type":"button","text":{"type":"plain_text","text":' + json.encode($text) +
         '},"url":' + json.encode($url) + '}';
 }
@@ -218,7 +234,7 @@ export func button(text as string, url as string) {
  * @param buttons {list of string} pre-rendered button fragments (see `button`)
  * @return {Message} a message with the actions block appended
  */
-export func actionsBlock(m as Message, buttons as list of string) {
+export func actionsBlock(m as Message, buttons as list of string) as Message {
     def out as Message init $m;
     def block as string init '{"type":"actions","elements":[' + strings.join($buttons, ",") +
         ']}';
@@ -231,7 +247,7 @@ export func actionsBlock(m as Message, buttons as list of string) {
  * @param m {Message} the message
  * @return {Message} a message with the divider appended
  */
-export func divider(m as Message) {
+export func divider(m as Message) as Message {
     def out as Message init $m;
     $out.blocks[] = '{"type":"divider"}';
     return $out;
@@ -242,7 +258,7 @@ export func divider(m as Message) {
  * @param m {Message} the message
  * @return {string} the JSON payload Slack expects
  */
-export func render(m as Message) {
+export func render(m as Message) as string {
     def parts as list of string init [];
     if (len($m.text) > 0) {
         $parts[] = "\"text\":" + json.encode($m.text);
@@ -259,6 +275,6 @@ export func render(m as Message) {
  * @param m {Message} the message to send
  * @return {http.Response} Slack answers 200 with body "ok" on success
  */
-export func sendMessage(webhookUrl as string, m as Message) {
+export func sendMessage(webhookUrl as string, m as Message) as http.Response {
     return post($webhookUrl, render($m));
 }

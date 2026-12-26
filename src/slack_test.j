@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * White-box tests for slack: jennifer test src/slack_test.j
@@ -196,4 +196,24 @@ func testWebhookAcceptsHttpsAndLoopback() {
 
 func testSendRefusesPlainHttpBeforeSending() {
     testing.assertThrowsArgs("send", ["http://hooks.slack.com/services/T/B/x", "x"], "slack");
+}
+
+# answerLatin1 answers one request with a page that is not UTF-8, as a proxy
+# in front of the API may.
+func answerLatin1(srv as httpd.Server, status as int) {
+    def page as bytes init encoding.encode("utf-8", "Zugriff verweigert f");
+    $page[] = 0xfc;
+    httpd.respond(httpd.accept($srv), $status, $page);
+}
+
+func testAReplyThatIsNotUtf8KeepsItsStatus() {
+    def srv as httpd.Server init httpd.listen("127.0.0.1:0");
+    defer httpd.shutdown($srv);
+    def t as task of null init spawn {
+        answerLatin1($srv, 502);
+    };
+    def r as http.Response init send("http://" + httpd.address($srv) + "/webhook", "x");
+    task.wait($t);
+    testing.assertEqual($r.status, 502);
+    testing.assertEqual($r.body, "");
 }
