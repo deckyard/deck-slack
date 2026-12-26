@@ -6,12 +6,9 @@
 
 Posts messages to a Slack™ channel through an Incoming Webhook from a
 [Jennifer](https://jennifer-lang.dev/) program, as plain text or as Block Kit™
-blocks. Replaces the `slack` module of Jennifer's standard library (shipped
-since 0.18.0, deprecated from 0.26.0, removed in 0.28.0); the API is
-unchanged, only the import differs.
+blocks.
 
-Up to 0.1.0 this deck was `@jennifer/slack`. To switch, change the `[decks]`
-entry to `"@deckyard/slack" = "^0.2.0"` and the imports to `"@deckyard/slack/"`.
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
 
 **[Documentation](https://deckyard.github.io/deck-slack/)**
 
@@ -39,7 +36,7 @@ io.printf("%d\n", $r.status);   # 200 with body "ok"; a bad webhook is 4xx, not 
 
 ## Requirements
 
-Jennifer 0.27.0 or newer and network access to `hooks.slack.com`. Posts need
+Jennifer 0.29.0 or newer and network access to `hooks.slack.com`. Posts need
 the default `jennifer` binary; the stock `jennifer-tiny` has no network driver.
 
 ## Development
