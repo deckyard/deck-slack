@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # @deckyard/slack
 
 Posts messages to a Slack™ channel through an
@@ -45,73 +42,18 @@ link. Pass it through `escape` first, which turns `&`, `<` and `>` into
 slack.send($url, "deployed: " + slack.escape($commitMessage));
 ```
 
-## Block Kit messages
+## Guides
 
-`message()` starts an empty `Message`; each builder returns a new one with a
-[block](https://api.slack.com/reference/block-kit/blocks) appended, and
-`sendMessage` posts it:
-
-```jennifer
-def m as slack.Message init slack.message();
-$m = slack.text($m, "Deploy finished");
-$m = slack.header($m, "Deploy");
-$m = slack.section($m, "*build 1234* is live");
-$m = slack.fieldsSection($m, ["*Env:*\nprod", "*Build:*\n1234"]);
-$m = slack.actionsBlock($m, [slack.button("Logs", "https://ci.example.com/1234")]);
-def r as http.Response init slack.sendMessage($url, $m);
-```
-
-| Builder | Block |
+| Page | What it covers |
 |---|---|
-| `text(m, text)` | top-level fallback text, shown in notifications |
-| `header(m, heading)` | `header`, plain text |
-| `section(m, markdown)` | `section` with mrkdwn text |
-| `fieldsSection(m, fields)` | `section` with mrkdwn fields in two columns |
-| `contextBlock(m, text)` | `context`, small muted mrkdwn |
-| `actionsBlock(m, buttons)` | `actions` with URL buttons made by `button(text, url)` |
-| `divider(m)` | `divider` |
-
-`render(m)` returns the JSON payload without posting it. Text and blocks are
-left out when empty, so `render(message())` is `{}`.
-
-## Errors
-
-`send` and `sendMessage` return the `http.Response` and do not inspect it.
-Slack answers `200` with the body `ok`; a revoked or unknown webhook is a
-`4xx` response (body such as `no_service`), not an error. A webhook URL that
-is not `https://` throws an error of kind `slack`; a transport failure (no
-network, refused connection, TLS) throws from `http`.
+| [Block Kit messages](blocks.md) | building a message from blocks |
+| [Errors](errors.md) | reading Slack's answer, and the error kinds |
 
 ## Runtime
 
 Needs `net`, so it runs on the default `jennifer` binary. The stock
 `jennifer-tiny` has no network driver and every post throws; building and
 rendering messages works on both.
-
-## Moving from `@jennifer/slack`
-
-Up to 0.1.0 this deck was `@jennifer/slack`. Change the `[decks]` entry to
-`"@deckyard/slack" = "^0.2.0"` and the imports:
-
-```jennifer
-import "@deckyard/slack/" as slack;
-```
-
-## Moving from the standard library module
-
-Jennifer has shipped `slack` as a standard library module (`modules/slack.j`)
-since 0.18.0; `contextBlock`, `fieldsSection`, `button` and `actionsBlock`
-came in 0.23.0. The module is deprecated from Jennifer 0.26.0 and removed in
-0.28.0. This deck replaces it with the same types and functions; only the
-import changes:
-
-```jennifer
-import "slack.j" as slack;            # before
-import "@deckyard/slack/" as slack;   # after: jvc add @deckyard/slack
-```
-
-Two things differ from the module: the deck adds `escape`, and it refuses a
-webhook URL that is not `https://`, which the module would have sent.
 
 ## Trademarks
 
