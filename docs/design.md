@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -29,11 +26,8 @@ It is deliberately not a Slack client:
 ## Decisions
 
 - **A deck, not a bundled module.** A client for one vendor's service belongs
-  in the deck ecosystem. The deck is one of the bundled modules that
-  `jennifer` moves out (M30.1 in its milestones, formerly M28.32).
-- **Same surface as the module.** The types and functions are those of the
-  standard library's `slack` module, so migrating changes only the import.
-  Two additions differ: `escape`, and the webhook URL check.
+  in the deck ecosystem. It replaces the bundled `slack` module, removed in
+  0.28.0.
 - **The response is returned, not judged.** `send` and `sendMessage` return
   the `http.Response`. Slack answers `200` with the body `ok`; a revoked or
   unknown webhook is a `4xx` with a body such as `no_service`, which the
@@ -48,7 +42,7 @@ It is deliberately not a Slack client:
 - **Escaping is explicit.** Slack's mrkdwn turns `<...>` into links and
   mentions (`<!channel>`, `<@U123>`) wherever the text came from. `escape`
   replaces `&`, `<` and `>` with entities; it is a separate call so that a
-  message meant to link or mention keeps working as it did in the module.
+  message meant to link or mention needs no extra step.
 
 ## Errors
 
@@ -57,11 +51,10 @@ URL that is not `https://`, or `http://` to a loopback host, thrown before
 anything is sent, with the URL left out of the message.
 
 Slack's answers are responses, not errors, so the deck has no error struct
-(as recorded for the `@jennifer` decks in M28.57). Transport failures come
-from `http` unchanged: `"timeout"`, `"closed"`, `"limit"`, and on
-interpreters with transport error kinds (M28.65) a `net.NetError` of kind
-`"net"` for a refused connection, reset, failed lookup or TLS failure (older
-ones throw those as `"runtime"`).
+(the deck error conventions, M28.57). Transport failures come from `http`
+unchanged: `"timeout"`, `"closed"`, `"limit"`, and a `net.NetError` of kind
+`"net"` (M28.65) for a refused connection, reset, failed lookup or TLS
+failure.
 
 ## Security and limits
 
@@ -99,9 +92,9 @@ is set and only prints its payload otherwise, so CI runs it offline.
 
 ## Dependencies on the interpreter
 
-- The floor is `>=0.27.0`, for the UTF-8 codec of `encoding.decode` and
-  `testing.assertThrowsArgs`. 0.26.0 deprecates the bundled module (M30.1)
-  and its `http` refuses a URL without a valid scheme.
+- The floor is `>=0.29.0`, for declared return types on the exported
+  functions, the UTF-8 codec of `encoding.decode` and
+  `testing.assertThrowsArgs`.
 - `http` needs the `net` capability, so posting needs the default `jennifer`
   binary; building and rendering messages also work on `jennifer-tiny`.
 - The tests use `httpd` and `task` for the loopback server.
